@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Οι συνταγές μου</title>
+<meta name="claude:search" content="A personal recipe book in Greek where you keep the dishes you cook, sorted into categories such as mains, meze, pies, sweets and salads. You browse or search the list, open a recipe to read its ingredients and steps, add new ones, edit, star favourites or pick a random idea. It looks like a clean cookbook index with a deep blue header and lemon-yellow highlights.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@500;700;800&family=Noto+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0d1525);--ink:light-dark(#14213d,#e9eef7);--soft:light-dark(#5a6680,#9fb0cc);
+--line:light-dark(#e3e8f0,#223149);--panel:light-dark(#f3f6fb,#142039);
+--blue:#1d4ea0;--blue2:light-dark(#1d4ea0,#7fa8ee);--lemon:#f6c90e;--red:light-dark(#c0321c,#ff8a73)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.name{font-family:Commissioner,"Noto Sans",sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--lemon);outline-offset:2px}
+header{background:var(--blue);color:#fff}
+.top{max-width:1240px;margin:auto;padding:22px 16px 18px;display:grid;gap:14px}
+.title{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px}
+h1{margin:0;font-size:clamp(32px,6vw,48px);line-height:1.05;font-weight:800}
+.count{color:#cfdcf5}
+.tools{display:flex;flex-wrap:wrap;gap:10px}
+#q{flex:1 1 240px;height:48px;border:0;border-radius:12px;padding:0 16px;font-size:16px;background:#fff;color:#14213d}
+.btn{min-height:44px;padding:0 16px;border-radius:12px;border:2px solid transparent;font-weight:600;display:inline-flex;align-items:center;gap:6px}
+.y{background:var(--lemon);color:#14213d}
+.ghost{background:transparent;border-color:#ffffff66;color:#fff}
+.plain{background:var(--panel);color:var(--ink);border-color:var(--line)}
+.danger{background:transparent;color:var(--red);border-color:var(--line)}
+nav{border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5}
+.chips{max-width:1240px;margin:auto;padding:10px 16px;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}
+.chip{flex:none;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--bg);font-weight:600;font-size:15px}
+.chip span{color:var(--soft);font-weight:400;margin-left:4px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip[aria-pressed=true] span{color:inherit;opacity:.7}
+main{max-width:1240px;margin:auto;padding:8px 16px 80px;display:grid;gap:28px}
+@media(min-width:900px){main{grid-template-columns:minmax(0,1fr) minmax(0,440px)}#detail{position:sticky;top:76px;max-height:calc(100vh - 92px);overflow:auto}}
+h2{font-size:26px;line-height:1.1;margin:26px 0 4px;padding-bottom:6px;border-bottom:3px solid var(--lemon);display:inline-block}
+h3{font-size:14px;font-weight:700;color:var(--blue2);margin:18px 0 6px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:2px 18px}
+.item{display:flex;align-items:center;gap:10px;width:100%;min-height:46px;text-align:start;background:none;border:0;border-bottom:1px solid var(--line);padding:8px 6px;border-radius:0}
+.item:hover{background:var(--panel)}
+.item[aria-current=true]{background:var(--lemon);color:#14213d}
+.item .name{flex:1;font-weight:500;font-size:16px}
+.dot{width:8px;height:8px;border-radius:50%;flex:none;background:var(--blue2)}
+.dot.e{background:transparent;border:1.5px solid var(--soft)}
+.star{color:#d9a800;flex:none}
+.legend{color:var(--soft);font-size:13px;margin:12px 0 0;display:flex;gap:16px;flex-wrap:wrap;align-items:center}
+.legend i{display:inline-block;margin-right:6px;vertical-align:middle}
+.empty{color:var(--soft);padding:24px 0}
+#detail{background:var(--panel);border-radius:18px;padding:22px;align-self:start;border:1px solid var(--line)}
+#detail .back{display:none}
+@media(max-width:899px){#detail{display:none}#detail.open{display:block;position:fixed;inset:0;z-index:30;border-radius:0;overflow:auto;padding:16px 18px 60px;background:var(--bg)}#detail .back{display:inline-flex;margin-bottom:10px}}
+.d-name{font-size:clamp(28px,4vw,36px);line-height:1.08;margin:0 0 8px;font-weight:800}
+.meta{color:var(--soft);font-size:14px;display:flex;flex-wrap:wrap;gap:4px 14px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}
+.sec h4{font-family:Commissioner,sans-serif;font-size:18px;margin:20px 0 6px}
+.sec ul,.sec ol{margin:0;padding-left:22px}.sec li{margin:4px 0}
+.sec p{margin:0;white-space:pre-wrap}
+.hint{background:var(--bg);border:1px dashed var(--line);border-radius:12px;padding:14px;color:var(--soft)}
+label{display:grid;gap:4px;font-weight:600;font-size:14px;margin-top:12px}
+.f input,.f select,.f textarea{font-size:16px;font-weight:400;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px 12px;min-height:44px;width:100%}
+.f textarea{resize:vertical}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 12px}
+small.tip{font-weight:400;color:var(--soft)}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 12px 10px 16px;border-radius:12px;display:none;gap:12px;align-items:center;z-index:40;max-width:calc(100% - 32px)}
+#toast.on{display:flex}
+#toast button{background:var(--lemon);color:#14213d;border:0;border-radius:8px;min-height:36px;padding:0 12px;font-weight:700}
+#status{color:#cfdcf5;font-size:13px}
+</style>
+</head>
+<body>
+<header><div class="top">
+  <div class="title"><h1>Οι συνταγές μου</h1><span class="count" id="count">Φόρτωση…</span></div>
+  <div class="tools">
+    <input id="q" type="search" placeholder="Αναζήτηση συνταγής ή υλικού…" aria-label="Αναζήτηση">
+    <button class="btn y" id="add">+ Νέα συνταγή</button>
+    <button class="btn ghost" id="rand">Τι να μαγειρέψω;</button>
+  </div>
+  <div id="status"></div>
+</div></header>
+<nav><div class="chips" id="chips"></div></nav>
+<main>
+  <section id="list"><p class="empty">Φόρτωση συνταγών…</p></section>
+  <aside id="detail" aria-live="polite"></aside>
+</main>
+<div id="toast" role="status"><span id="tmsg"></span><button id="undo">Αναίρεση</button></div>
+<script>
+{
+const CATS=[
+ {k:'main',n:'Κυρίως',subs:['Κοτόπουλο','Κιμάς','Κρέας (μοσχάρι/χοιρινό κ.λπ.)','Λαδερά / Λαχανικά','Όσπρια','Ζυμαρικά','Αυγά','Σούπες','Άλλα / Διεθνή']},
+ {k:'meze',n:'Έξτρα / Μεζέδες',subs:[]},
+ {k:'pie',n:'Πίτες',subs:[]},
+ {k:'sweet',n:'Γλυκά',subs:[]},
+ {k:'salad',n:'Σαλάτες',subs:[]}];
+const catName=k=>(CATS.find(c=>c.k===k)||{n:'Άλλο'}).n;
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+const coll=new Intl.Collator('el');
+const lines=s=>String(s||'').split('\n').map(l=>l.replace(/^\s*([-*•]|\d+[.)])\s*/,'').trim()).filter(Boolean);
+const full=r=>!!(String(r.ing||'').trim()||String(r.steps||'').trim());
+let R=new Map(),filter='all',q='',sel=null,editing=false,draft=null,db=null,lastDel=null,loaded=false;
+const LK='recipes-local-v1';
+
+function visible(){
+  const nq=norm(q);
+  return [...R.entries()].map(([id,r])=>({id,...r})).filter(r=>{
+    if(filter==='fav'&&!r.fav)return false;
+    if(filter!=='all'&&filter!=='fav'&&r.cat!==filter)return false;
+    if(nq&&!norm(r.name+' '+r.sub+' '+r.ing+' '+r.note).includes(nq))return false;
+    return true}).sort((a,b)=>coll.compare(a.name||'',b.name||''));
+}
+function itemHtml(r){
+  return `<button class="item" data-id="${esc(r.id)}" aria-current="${r.id===sel}"><i class="dot${full(r)?'':' e'}" title="${full(r)?'Έχει λεπτομέρειες':'Χωρίς λεπτομέρειες ακόμη'}"></i><span class="name">${esc(r.name)}</span>${r.fav?'<span class="star" aria-label="αγαπημένο">★</span>':''}</button>`}
+function render(){
+  const all=[...R.values()];
+  $('#count').textContent=loaded?`${all.length} συνταγές · ${all.filter(full).length} με λεπτομέρειες`:'Φόρτωση…';
+  const chips=[{k:'all',n:'Όλες',c:all.length},{k:'fav',n:'★ Αγαπημένες',c:all.filter(r=>r.fav).length},...CATS.map(c=>({k:c.k,n:c.n,c:all.filter(r=>r.cat===c.k).length}))];
+  $('#chips').innerHTML=chips.map(c=>`<button class="chip" data-f="${c.k}" aria-pressed="${filter===c.k}">${esc(c.n)}<span>${c.c}</span></button>`).join('');
+  if(!loaded)return;
+  const v=visible();
+  let h='';
+  if(!v.length)h=`<p class="empty">${R.size?'Καμία συνταγή δεν ταιριάζει.':'Δεν υπάρχουν συνταγές ακόμη. Πάτα «+ Νέα συνταγή».'}</p>`;
+  else if(filter==='fav'||q)h=`<div class="grid">${v.map(itemHtml).join('')}</div>`;
+  else for(const c of CATS){
+    if(filter!=='all'&&filter!==c.k)continue;
+    const rs=v.filter(r=>r.cat===c.k);if(!rs.length)continue;
+    h+=`<h2>${esc(c.n)}</h2>`;
+    const subs=[...c.subs,...[...new Set(rs.map(r=>r.sub||''))].filter(s=>!c.subs.includes(s)).sort(coll.compare)];
+    for(const s of subs){const g=rs.filter(r=>(r.sub||'')===s);if(!g.length)continue;
+      if(s)h+=`<h3>${esc(s)}</h3>`;h+=`<div class="grid">${g.map(itemHtml).join('')}</div>`}
+  }
+  const other=v.filter(r=>!CATS.some(c=>c.k===r.cat));
+  if(other.length&&filter==='all'&&!q)h+=`<h2>Άλλο</h2><div class="grid">${other.map(itemHtml).join('')}</div>`;
+  h+=`<p class="legend"><span><i class="dot"></i>με υλικά/εκτέλεση</span><span><i class="dot e"></i>μόνο όνομα, για συμπλήρωση</span></p>`;
+  $('#list').innerHTML=h;
+  if(!editing)renderDetail();
+}
+function renderDetail(){
+  const d=$('#detail');const r=sel&&R.get(sel);
+  if(!r){d.classList.remove('open');d.innerHTML=`<h3 style="margin-top:0">Διάλεξε μια συνταγή</h3><p class="hint">Πάτα ένα πιάτο από τη λίστα για να δεις υλικά και εκτέλεση, ή πρόσθεσε μια νέα συνταγή. Ό,τι γράφεις αποθηκεύεται αυτόματα.</p>`;return}
+  const ing=lines(r.ing),st=lines(r.steps);
+  d.innerHTML=`<button class="btn plain back" data-a="close">← Πίσω</button>
+  <h2 class="d-name" style="border:0;display:block;padding:0">${esc(r.name)}</h2>
+  <div class="meta"><span>${esc(catName(r.cat))}${r.sub?' · '+esc(r.sub):''}</span>${r.time?`<span>⏱ ${esc(r.time)}</span>`:''}${r.serv?`<span>Μερίδες: ${esc(r.serv)}</span>`:''}</div>
+  <div class="row"><button class="btn y" data-a="edit">Επεξεργασία</button><button class="btn plain" data-a="fav" aria-pressed="${!!r.fav}">${r.fav?'★ Αγαπημένη':'☆ Αγαπημένη'}</button><button class="btn plain" data-a="copy">Αντιγραφή</button><button class="btn danger" data-a="del">Διαγραφή</button></div>
+  ${!ing.length&&!st.length&&!r.note?'<p class="hint">Δεν έχουν μπει ακόμη υλικά ή εκτέλεση. Πάτα «Επεξεργασία» για να τα γράψεις.</p>':''}
+  <div class="sec">${ing.length?`<h4>Υλικά</h4><ul>${ing.map(l=>`<li>${esc(l)}</li>`).join('')}</ul>`:''}
+  ${st.length?`<h4>Εκτέλεση</h4><ol>${st.map(l=>`<li>${esc(l)}</li>`).join('')}</ol>`:''}
+  ${r.note?`<h4>Σημειώσεις</h4><p>${esc(r.note)}</p>`:''}</div>`;
+  d.classList.add('open');
+}
+function renderForm(){
+  const d=$('#detail');const r=draft;
+  const c=CATS.find(c=>c.k===r.cat)||CATS[0];
+  const subs=[...new Set([...c.subs,...[...R.values()].filter(x=>x.cat===r.cat&&x.sub).map(x=>x.sub)])];
+  d.innerHTML=`<button class="btn plain back" data-a="cancel">← Πίσω</button>
+  <h3 style="margin-top:0">${R.has(sel)?'Επεξεργασία':'Νέα συνταγή'}</h3>
+  <form class="f" id="form">
+   <label>Όνομα<input id="f-name" required value="${esc(r.name)}"></label>
+   <div class="two"><label>Κατηγορία<select id="f-cat">${CATS.map(x=>`<option value="${x.k}"${x.k===r.cat?' selected':''}>${esc(x.n)}</option>`).join('')}</select></label>
+   <label>Υποκατηγορία<input id="f-sub" list="subs" value="${esc(r.sub)}"><datalist id="subs">${subs.map(s=>`<option value="${esc(s)}">`).join('')}</datalist></label></div>
+   <div class="two"><label>Χρόνος<input id="f-time" value="${esc(r.time)}" placeholder="π.χ. 45 λεπτά"></label><label>Μερίδες<input id="f-serv" value="${esc(r.serv)}" placeholder="π.χ. 4"></label></div>
+   <label>Υλικά <small class="tip">ένα σε κάθε γραμμή</small><textarea id="f-ing" rows="7">${esc(r.ing)}</textarea></label>
+   <label>Εκτέλεση <small class="tip">ένα βήμα σε κάθε γραμμή</small><textarea id="f-steps" rows="8">${esc(r.steps)}</textarea></label>
+   <label>Σημειώσεις <small class="tip">πηγή, παραλλαγές, tips</small><textarea id="f-note" rows="3">${esc(r.note)}</textarea></label>
+   <div class="row"><button class="btn y" type="submit">Αποθήκευση</button><button class="btn plain" type="button" data-a="cancel">Άκυρο</button></div>
+  </form>`;
+  d.classList.add('open');
+  $('#f-name').focus();
+}
+function readForm(){const g=i=>$('#f-'+i).value;return{...draft,name:g('name').trim(),cat:g('cat'),sub:g('sub').trim(),time:g('time').trim(),serv:g('serv').trim(),ing:g('ing'),steps:g('steps'),note:g('note')}}
+function persistLocal(){try{localStorage.setItem(LK,JSON.stringify([...R]))}catch(e){}}
+async function save(id,o){
+  o={...o,t:Date.now()};R.set(id,o);render();
+  if(db){try{await db.doc('recipes/'+id).set(o)}catch(e){toast('Δεν αποθηκεύτηκε: '+(e.message||e),false)}}else persistLocal();
+}
+async function remove(id){
+  const o=R.get(id);if(!o)return;R.delete(id);lastDel={id,o};sel=null;render();
+  toast(`Διαγράφηκε: ${o.name}`,true);
+  if(db){try{await db.doc('recipes/'+id).delete()}catch(e){toast('Δεν διαγράφηκε: '+(e.message||e),false)}}else persistLocal();
+}
+let tt;
+function toast(m,undo){$('#tmsg').textContent=m;$('#undo').style.display=undo?'':'none';$('#toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('#toast').classList.remove('on'),6000)}
+const newId=()=>'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+function open(id){sel=id;editing=false;render();if(innerWidth<900)scrollTo(0,0)}
+function close(){sel=null;editing=false;draft=null;render()}
+
+$('#q').addEventListener('input',e=>{q=e.target.value;render()});
+$('#chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;filter=b.dataset.f;render()});
+$('#list').addEventListener('click',e=>{const b=e.target.closest('.item');if(b)open(b.dataset.id)});
+$('#add').addEventListener('click',()=>{sel=newId();editing=true;draft={name:'',cat:CATS.some(c=>c.k===filter)?filter:'main',sub:'',time:'',serv:'',ing:'',steps:'',note:'',fav:false};render();renderForm()});
+$('#rand').addEventListener('click',()=>{const v=visible().filter(r=>r.cat==='main'||filter!=='all');const p=v.length?v:visible();if(!p.length)return;open(p[Math.floor(Math.random()*p.length)].id);if(innerWidth>=900)$('#detail').scrollIntoView({block:'nearest'})});
+$('#undo').addEventListener('click',()=>{if(lastDel){const{id,o}=lastDel;lastDel=null;save(id,o);sel=id;render()}$('#toast').classList.remove('on')});
+$('#detail').addEventListener('click',async e=>{
+  const a=e.target.closest('[data-a]')?.dataset.a;if(!a)return;const r=R.get(sel);
+  if(a==='close')close();
+  else if(a==='cancel'){editing=false;draft=null;if(!R.has(sel))sel=null;render()}
+  else if(a==='edit'&&r){editing=true;draft={...r};renderForm()}
+  else if(a==='fav'&&r)save(sel,{...r,fav:!r.fav});
+  else if(a==='del'&&r)remove(sel);
+  else if(a==='copy'&&r){const t=[r.name,'',...(lines(r.ing).length?['Υλικά:',...lines(r.ing).map(l=>'- '+l),'']:[]),...(lines(r.steps).length?['Εκτέλεση:',...lines(r.steps).map((l,i)=>`${i+1}. ${l}`),'']:[]),r.note||''].join('\n').trim();
+    try{await navigator.clipboard.writeText(t);toast('Αντιγράφηκε',false)}catch(_){toast('Η αντιγραφή δεν επιτρέπεται εδώ',false)}}
+});
+$('#detail').addEventListener('change',e=>{if(e.target.id==='f-cat'){draft=readForm();renderForm();$('#f-cat').focus()}});
+$('#detail').addEventListener('submit',e=>{e.preventDefault();const o=readForm();if(!o.name)return;editing=false;draft=null;save(sel,o)});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&sel&&!editing)close()});
+
+function useLocal(msg){
+  try{const s=JSON.parse(localStorage.getItem(LK)||'[]');R=new Map(s)}catch(e){}
+  loaded=true;$('#status').textContent=msg;render();
+}
+render();
+const timer=setTimeout(()=>{if(!loaded)useLocal('Η online αποθήκευση δεν απάντησε. Οι αλλαγές κρατιούνται μόνο σε αυτή τη συσκευή.')},10000);
+(async()=>{
+  try{db=window.claude?.use?await window.claude.use('db'):null}catch(e){db=null}
+  if(!db){clearTimeout(timer);if(!loaded)useLocal('Συνδέσου στο Claude για να αποθηκεύονται οι συνταγές online. Τώρα κρατιούνται μόνο σε αυτή τη συσκευή.');return}
+  db.collection('recipes').onSnapshot(snap=>{
+    clearTimeout(timer);
+    R=new Map(snap.docs.map(d=>[d.id??d.ref?.id,d.data()]));
+    loaded=true;$('#status').textContent='';
+    render();
+  },err=>{clearTimeout(timer);db=null;useLocal('Σφάλμα σύνδεσης: '+(err?.message||err)+'. Οι αλλαγές κρατιούνται μόνο σε αυτή τη συσκευή.')});
+})();
+}
+</script>
+</body>
+</html>
