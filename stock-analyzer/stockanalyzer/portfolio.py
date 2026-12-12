@@ -69,12 +69,17 @@ class Portfolio:
         return self.cash + sum(sh * prices[t] for t, sh in self.positions.items())
 
     # --- persistence for paper trading ---
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+    @classmethod
+    def load_dict(cls, data: dict) -> "Portfolio":
+        data = dict(data, trades=[Trade(**t) for t in data["trades"]])
+        return cls(**data)
+
     def save(self, path: str | Path) -> None:
-        data = asdict(self)
-        Path(path).write_text(json.dumps(data, indent=2))
+        Path(path).write_text(json.dumps(self.to_dict(), indent=2))
 
     @classmethod
     def load(cls, path: str | Path) -> "Portfolio":
-        data = json.loads(Path(path).read_text())
-        data["trades"] = [Trade(**t) for t in data["trades"]]
-        return cls(**data)
+        return cls.load_dict(json.loads(Path(path).read_text()))

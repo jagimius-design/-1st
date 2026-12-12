@@ -61,6 +61,20 @@ The account is saved in `paper_account.json` (`--account` to change). Run `paper
 or week to see how the advice does going forward on prices it has never seen, which is the
 honest test.
 
+## 4. The researched strategy, trading live with virtual money
+
+`research/RESULTS.md` records the iterations: the original analyzer, trend filters, momentum,
+market timing and volatility targeting, each tuned on 2005–2016 and judged on 2017–2026.
+The survivor is **momentum with volatility targeting** (`stockanalyzer/strategy.py`): each month
+hold the 5 stocks with the strongest 12-month momentum, and invest less when markets get wild.
+Honest result: about the market's return with roughly a third smaller crashes; not reliably more profit.
+
+`python -m stockanalyzer.live --dir paper` runs one live step: it checks the New York clock and
+holidays, downloads today's prices, and makes virtual trades if needed. The GitHub Actions
+workflow `.github/workflows/paper-trading.yml` runs it every hour while the market is open and
+commits the account to `paper/` (`paper/README.md` shows value against the S&P 500, holdings
+and trades). Scheduled workflows only run from the repository's default branch.
+
 ## Data sources
 
 * `--source yahoo` (default): real prices through `yfinance`; needs internet.
