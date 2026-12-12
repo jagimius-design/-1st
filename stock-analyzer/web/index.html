@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stock analyzer</title>
+<meta name="claude:search" content="A stock analyzer that scores a stock as buy, hold or sell from trend, momentum, MACD, RSI and volatility signals, then backtests that advice with virtual money and grades it against buy-and-hold. Upload a price CSV or use built-in sample stocks, adjust thresholds and costs, and keep a saved paper-trading account. Looks like a Swiss timetable: white, black and signal red with large numerals and line charts.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#f2f2f2);--red:light-dark(#e4002b,#ff4560);--grey:light-dark(#767676,#9a9a9a);--line:light-dark(#e3e3e3,#2a2a2a);--soft:light-dark(#f4f4f4,#181818)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));border-top:1px solid var(--line)}
+.in{max-width:1240px;margin:0 auto}
+header.band{border-top:10px solid var(--ink);padding-block:20px}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0;font-weight:800;font-stretch:112%;letter-spacing:-.01em}
+h2{font-size:clamp(24px,3vw,32px);line-height:1.1;margin:0 0 6px;font-weight:800;font-stretch:112%}
+p{margin:.4em 0;max-width:70ch}
+.sub{color:var(--grey);font-size:15px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-top:16px}
+label{display:grid;gap:4px;font-size:14px;color:var(--grey)}
+input,select,button{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:2px solid var(--ink);border-radius:0;min-height:44px;padding:6px 10px}
+input[type=number]{width:8.5em}
+button{cursor:pointer;font-weight:700;background:var(--ink);color:var(--bg)}
+button.ghost{background:var(--bg);color:var(--ink)}
+button.red{background:var(--red);border-color:var(--red);color:#fff}
+button:disabled{opacity:.4;cursor:not-allowed}
+:is(input,select,button):focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.file{position:relative;display:inline-flex;align-items:center;min-height:44px;padding:6px 12px;border:2px solid var(--ink);font-weight:700;cursor:pointer;color:var(--ink)}
+.file input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.file:focus-within{outline:3px solid var(--red);outline-offset:2px}
+.hero{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:start}
+@media(max-width:760px){.hero{grid-template-columns:minmax(0,1fr)}}
+.big{font-size:clamp(64px,10vw,120px);line-height:.9;font-weight:800;font-stretch:112%;margin:0;letter-spacing:-.03em}
+.big.buy{color:var(--ink)}.big.sell{color:var(--red)}.big.hold{color:var(--grey)}
+.k{font-size:14px;color:var(--grey);margin:18px 0 2px}
+.kv{font-size:22px;font-weight:700}
+.grade{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:center;border-top:4px solid var(--ink);margin-top:20px;padding-top:10px}
+.grade b{font-size:clamp(56px,8vw,88px);line-height:1;font-stretch:112%;padding-right:4px}
+.grade.bad b{color:var(--red)}
+svg{display:block;width:100%;overflow:visible}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:14px;color:var(--grey);margin:6px 0}
+.legend i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:6px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:clamp(20px,4vw,48px)}
+.sig{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) 4.2em;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.track{position:relative;height:14px;background:var(--soft)}
+.track::after{content:"";position:absolute;left:50%;top:-4px;bottom:-4px;width:2px;background:var(--ink)}
+.fill{position:absolute;top:0;bottom:0;background:var(--ink)}
+.fill.neg{background:var(--red)}
+.sig small{grid-column:1/-1;color:var(--grey);font-size:14px;margin-top:-4px}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-size:14px;color:var(--grey);font-weight:600;border-bottom:2px solid var(--ink)}
+.win{font-weight:700}.loss{color:var(--red);font-weight:700}
+.scroll{overflow-x:auto;max-height:420px;overflow-y:auto}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:0;border-top:4px solid var(--ink)}
+.stats div{padding:12px 12px 12px 0}
+.stats b{display:block;font-size:clamp(22px,2.4vw,30px);white-space:nowrap;font-stretch:112%;line-height:1.1}
+.note{font-size:14px;color:var(--grey)}
+.msg{min-height:1.5em;font-weight:600}
+.msg.err{color:var(--red)}
+details{margin-top:14px}
+summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+code{background:var(--soft);padding:1px 5px;overflow-wrap:anywhere}
+footer{font-size:14px;color:var(--grey)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--grey)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band"><div class="in">
+  <h1>Stock analyzer</h1>
+  <p class="sub">Is it worth buying? A score from six price signals, then a test with virtual money: it trades its own advice on past prices and is graded on the profit.</p>
+  <div class="bar">
+    <label>Stock <select id="tk"></select></label>
+    <span class="file">Upload price CSV<input id="csv" type="file" accept=".csv,text/csv" multiple></span>
+    <label>Virtual cash <input id="cash" type="number" min="100" step="100" value="10000"></label>
+    <label>Fee per trade <input id="fee" type="number" min="0" step="0.5" value="1"></label>
+    <label>Slippage % <input id="slip" type="number" min="0" step="0.01" value="0.05"></label>
+    <label>Buy above <input id="bth" type="number" min="-1" max="1" step="0.05" value="0.3"></label>
+    <label>Sell below <input id="sth" type="number" min="-1" max="1" step="0.05" value="-0.1"></label>
+  </div>
+  <p id="msg" class="msg" role="status"></p>
+  <p id="srcnote" class="note"></p>
+</div></header>
+
+<section class="band"><div class="in hero">
+  <div>
+    <p class="k" id="vdate">Today's verdict</p>
+    <p id="verdict" class="big">–</p>
+    <p class="k">Score, −1 to +1</p>
+    <p class="kv" id="score">–</p>
+    <p class="k">Last close</p>
+    <p class="kv" id="price">–</p>
+    <div id="gradebox" class="grade"><b id="grade">–</b><span id="gradetext">Backtest grade</span></div>
+  </div>
+  <div>
+    <h2 id="eqtitle">Virtual portfolio value</h2>
+    <div class="legend"><span><i style="background:var(--red)"></i>Following the analyzer</span><span><i style="background:var(--grey)"></i>Buy and hold</span></div>
+    <svg id="eq" height="320" role="img" aria-label="Portfolio value over time"></svg>
+    <div class="stats" id="stats"></div>
+  </div>
+</div></section>
+
+<section class="band"><div class="in cols">
+  <div>
+    <h2>Why this verdict</h2>
+    <p class="sub">Each signal runs from bearish (left, red) to bullish (right). The score is their weighted sum.</p>
+    <div id="sigs"></div>
+  </div>
+  <div>
+    <h2>Analyzer against buy and hold</h2>
+    <p class="sub" id="period"></p>
+    <table><thead><tr><th>Measure</th><th>Analyzer</th><th>Buy and hold</th></tr></thead><tbody id="cmp"></tbody></table>
+    <p class="note">Decisions use only prices up to each day's close and trade at the next day's open, paying the fee and slippage above.</p>
+  </div>
+</div></section>
+
+<section class="band"><div class="in">
+  <h2>Price and trades</h2>
+  <div class="legend"><span><i style="background:var(--ink)"></i>Close</span><span><i style="background:var(--grey)"></i>50-day average</span><span><i style="background:var(--red);height:2px"></i>200-day average</span><span>▲ buy &nbsp; ▼ sell</span></div>
+  <svg id="px" height="300" role="img" aria-label="Price with buy and sell points"></svg>
+  <details><summary id="tlsum">Trade log</summary>
+    <div class="scroll"><table><thead><tr><th>Date</th><th>Side</th><th>Shares</th><th>Price</th><th>Profit</th></tr></thead><tbody id="log"></tbody></table></div>
+  </details>
+</div></section>
+
+<section class="band"><div class="in">
+  <h2>Paper trading account</h2>
+  <p class="sub">A virtual account that keeps going between visits. Trades fill at the latest close of the stock selected above. Using it on new prices, day by day, is the honest test of the analyzer.</p>
+  <p id="acctnote" class="note">Loading your saved account…</p>
+  <div class="stats" id="acct"></div>
+  <div class="bar">
+    <label>Shares <input id="psh" type="number" min="1" step="1" placeholder="All cash"></label>
+    <button id="pbuy">Buy</button>
+    <button id="psell" class="ghost">Sell all</button>
+    <button id="pauto" class="red">Let the analyzer decide</button>
+    <button id="pundo" class="ghost">Undo last trade</button>
+    <button id="preset" class="ghost">Start over</button>
+  </div>
+  <p id="pmsg" class="msg" role="status"></p>
+  <div class="scroll"><table><thead><tr><th>Stock</th><th>Shares</th><th>Value</th><th>Unrealised</th></tr></thead><tbody id="ppos"></tbody></table></div>
+  <details><summary>Account trades</summary>
+    <div class="scroll"><table><thead><tr><th>Date</th><th>Stock</th><th>Side</th><th>Shares</th><th>Price</th><th>Profit</th></tr></thead><tbody id="plog"></tbody></table></div>
+  </details>
+</div></section>
+
+<footer class="band"><div class="in">
+  <details><summary>How to use your own prices</summary>
+    <p>Download daily history as CSV, for example from a stock's Historical Data page on Yahoo Finance, and upload it here. The file needs a <code>Date</code> and a <code>Close</code> column; <code>Open</code>, <code>High</code>, <code>Low</code> and <code>Adj Close</code> are used if present. The file name becomes the ticker, so save it as <code>AAPL.csv</code>. Files stay in your browser.</p>
+  </details>
+  <p>Educational tool only, not financial advice. Past results do not predict future ones, and simple signals like these often fail to beat buy and hold after costs.</p>
+</div></footer>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money = x => x.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const pct = (x, d = 1) => (x >= 0 ? '+' : '−') + Math.abs(x * 100).toFixed(d) + '%';
+const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const store = {get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}}, set(k, v){try{localStorage.setItem(k, JSON.stringify(v))}catch{}}};
+
+const WEIGHTS = {trend: .25, golden: .20, momentum: .20, macd: .15, rsi: .10, volatility: .10};
+const NAMES = {trend: 'Trend', golden: 'Long trend', momentum: 'Momentum', macd: 'MACD', rsi: 'RSI', volatility: 'Volatility'};
+
+// ---------- sample market (fake, reproducible) ----------
+function hash(s){let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0}
+function rand(seed){return () => {seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296}}
+function synth(tk, days = 1260){
+  const r = rand(hash(tk)), uni = (a, b) => a + (b - a) * r();
+  const gauss = () => {let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r())};
+  const dates = [], d = new Date(); d.setHours(12, 0, 0, 0);
+  while (dates.length < days){if (d.getDay() % 6) dates.push(ymd(d)); d.setDate(d.getDate() - 1)}
+  dates.reverse();
+  const drift = uni(-.05, .2) / 252, vol = uni(.15, .45) / Math.sqrt(252);
+  let reg = 1, prev = uni(20, 300);
+  return dates.map(date => {
+    if (r() < 1 / 120) reg = -reg;
+    const c = prev * Math.exp(drift + (reg > 0 ? .35 : -.45) / 252 + vol * gauss());
+    const o = prev * Math.exp(vol * .3 * gauss());
+    const row = {date, o, c, h: Math.max(o, c) * (1 + Math.abs(gauss() * vol / 2)), l: Math.min(o, c) * (1 - Math.abs(gauss() * vol / 2))};
+    prev = c; return row;
+  });
+}
+
+// ---------- CSV ----------
+function parseCSV(text){
+  const lines = text.trim().split(/\r?\n/);
+  const head = lines[0].split(',').map(h => h.trim().replace(/"/g, '').toLowerCase());
+  const at = k => head.indexOf(k);
+  const di = at('date'), ci = at('close'), ai = at('adj close'), oi = at('open'), hi = at('high'), li = at('low');
+  if (di < 0 || (ci < 0 && ai < 0)) throw new Error('The file needs Date and Close columns.');
+  const rows = [];
+  for (const line of lines.slice(1)){
+    const f = line.split(',').map(s => s.trim().replace(/"/g, ''));
+    const raw = +f[ci >= 0 ? ci : ai], adj = ai >= 0 ? +f[ai] : raw;
+    if (!isFinite(raw) || !isFinite(adj) || raw <= 0 || !f[di]) continue;
+    const k = adj / raw, num = i => (i >= 0 && isFinite(+f[i]) && +f[i] > 0 ? +f[i] : raw) * k;
+    rows.push({date: f[di].slice(0, 10), o: num(oi), h: num(hi), l: num(li), c: adj});
+  }
+  rows.sort((a, b) => a.date < b.date ? -1 : 1);
+  if (rows.length < 60) throw new Error(`Only ${rows.length} usable rows; at least 60 days are needed.`);
+  return rows;
+}
+
+// ---------- indicators (each uses only data up to that day) ----------
+function sma(a, n){const o = []; let s = 0; a.forEach((v, i) => {s += v; if (i >= n) s -= a[i - n]; o.push(i >= n - 1 ? s / n : NaN)}); return o}
+function ewm(a, alpha, from = 0){const o = Array(a.length).fill(NaN); for (let i = from; i < a.length; i++) o[i] = i === from ? a[i] : alpha * a[i] + (1 - alpha) * o[i - 1]; return o}
+function rollStd(a, n, minP){
+  return a.map((_, i) => {const w = a.slice(Math.max(0, i - n + 1), i + 1).filter(isFinite); if (w.length < minP) return NaN;
+    const m = w.reduce((s, x) => s + x, 0) / w.length; return Math.sqrt(w.reduce((s, x) => s + (x - m) ** 2, 0) / (w.length - 1))});
+}
+function analyze(rows){
+  const c = rows.map(r => r.c), n = c.length;
+  const s50 = sma(c, 50), s200 = sma(c, 200);
+  const e12 = ewm(c, 2 / 13), e26 = ewm(c, 2 / 27), macd = c.map((_, i) => e12[i] - e26[i]);
+  const sigl = ewm(macd, 2 / 10), hist = macd.map((m, i) => m - sigl[i]);
+  const d = c.map((v, i) => i ? v - c[i - 1] : 0);
+  const g = ewm(d.map(x => Math.max(x, 0)), 1 / 14, 1), l = ewm(d.map(x => Math.max(-x, 0)), 1 / 14, 1);
+  const rsi = c.map((_, i) => i ? (l[i] === 0 ? 100 : 100 - 100 / (1 + g[i] / l[i])) : NaN);
+  const ret = c.map((v, i) => i ? v / c[i - 1] - 1 : NaN);
+  const v20 = rollStd(ret, 20, 20).map(x => x * Math.sqrt(252)), vL = rollStd(ret, 252, 60).map(x => x * Math.sqrt(252));
+  const mom = c.map((v, i) => i >= 126 ? v / c[i - 126] - 1 : NaN);
+  const nz = (x, f = 0) => isFinite(x) ? x : f;
+  const sig = [], score = [];
+  for (let i = 0; i < n; i++){
+    const trend = Math.tanh((c[i] / s50[i] - 1) * 20);
+    const s = {
+      trend,
+      golden: isFinite(s200[i]) ? Math.tanh((s50[i] / s200[i] - 1) * 20) : trend,
+      momentum: Math.tanh(nz(mom[i]) * 4),
+      macd: Math.tanh(hist[i] / (c[i] * .005)),
+      rsi: Math.max(-1, Math.min(1, (50 - nz(rsi[i], 50)) / 20)),
+      volatility: Math.tanh(nz((1 - v20[i] / vL[i]) * 2)),
+    };
+    sig.push(s);
+    score.push(isFinite(s50[i]) ? Object.keys(WEIGHTS).reduce((t, k) => t + s[k] * WEIGHTS[k], 0) : NaN);
+  }
+  return {c, s50, s200, hist, rsi, mom, v20, sig, score};
+}
+
+// ---------- virtual money ----------
+function newPf(cash, fee, slip){return {cash, start: cash, fee, slip, pos: {}, trades: []}}
+function buy(pf, date, tk, price, {amount, shares} = {}){
+  const fill = price * (1 + pf.slip);
+  if (shares == null){const b = Math.min(amount ?? pf.cash, pf.cash) - pf.fee; shares = b > 0 ? Math.floor(b / fill) : 0}
+  const cost = shares * fill + pf.fee;
+  if (shares <= 0 || cost > pf.cash + 1e-9) return null;
+  pf.cash -= cost;
+  const p = pf.pos[tk] ??= {sh: 0, cost: 0, last: price};
+  p.sh += shares; p.cost += cost; p.last = price;
+  const t = {date, tk, side: 'BUY', sh: shares, px: fill, pnl: 0}; pf.trades.push(t); return t;
+}
+function sell(pf, date, tk, price, shares){
+  const p = pf.pos[tk]; if (!p || p.sh <= 0) return null;
+  shares = Math.min(shares ?? p.sh, p.sh);
+  const fill = price * (1 - pf.slip), proceeds = shares * fill - pf.fee, basis = p.cost * shares / p.sh;
+  pf.cash += proceeds; p.sh -= shares; p.cost -= basis; p.last = price;
+  if (p.sh <= 0) delete pf.pos[tk];
+  const t = {date, tk, side: 'SELL', sh: shares, px: fill, pnl: proceeds - basis}; pf.trades.push(t); return t;
+}
+const value = pf => pf.cash + Object.values(pf.pos).reduce((s, p) => s + p.sh * p.last, 0);
+
+function metrics(eq, dates){
+  const yrs = Math.max((new Date(dates.at(-1)) - new Date(dates[0])) / 3.15576e10, 1e-9);
+  const total = eq.at(-1) / eq[0] - 1, r = eq.slice(1).map((v, i) => v / eq[i] - 1);
+  const m = r.reduce((s, x) => s + x, 0) / r.length, sd = Math.sqrt(r.reduce((s, x) => s + (x - m) ** 2, 0) / (r.length - 1));
+  let peak = -Infinity, dd = 0; for (const v of eq){peak = Math.max(peak, v); dd = Math.min(dd, v / peak - 1)}
+  return {total, cagr: total > -1 ? (1 + total) ** (1 / yrs) - 1 : -1, sharpe: sd > 0 ? m / sd * Math.sqrt(252) : 0, dd, final: eq.at(-1)};
+}
+function backtest(rows, a, cfg){
+  const start = a.score.findIndex(isFinite);
+  const pf = newPf(cfg.cash, cfg.fee, cfg.slip), bh = newPf(cfg.cash, cfg.fee, cfg.slip);
+  const eq = [], bhe = [], dates = [], marks = []; let pending = null, inDays = 0;
+  for (let i = start; i < rows.length; i++){
+    const r = rows[i];
+    if (i === start) buy(bh, r.date, 'X', r.o);
+    if (pending === 'SELL'){sell(pf, r.date, 'X', r.o); marks.push({i, side: 'SELL'})}
+    if (pending === 'BUY' && buy(pf, r.date, 'X', r.o)) marks.push({i, side: 'BUY'});
+    pending = null;
+    const held = !!pf.pos.X, s = a.score[i];
+    if (!held && s >= cfg.bth) pending = 'BUY';
+    else if (held && s <= cfg.sth) pending = 'SELL';
+    for (const p of [pf, bh]) if (p.pos.X) p.pos.X.last = r.c;
+    eq.push(value(pf)); bhe.push(value(bh)); dates.push(r.date); inDays += held || !!pf.pos.X;
+  }
+  const sells = pf.trades.filter(t => t.side === 'SELL');
+  const res = {pf, eq, bhe, dates, marks, start, s: metrics(eq, dates), b: metrics(bhe, dates),
+    win: sells.length ? sells.filter(t => t.pnl > 0).length / sells.length : 0, closed: sells.length, exposure: inDays / dates.length};
+  let pts = (res.s.total > res.b.total ? 2 : 0) + (res.s.total > 0 ? 1 : -1) + (res.s.sharpe > res.b.sharpe ? 1 : 0) + (res.s.dd > res.b.dd ? 1 : 0) + (res.win >= .5 ? 1 : 0);
+  res.grade = pts >= 5 ? ['A', 'Beat buy and hold with less risk: the analyzer added real value on this stock.']
+    : pts >= 4 ? ['B', 'Good: made money and beat buy and hold on most measures.']
+    : pts >= 2 ? ['C', 'Mixed: some benefit, often lower risk, but not clearly better than holding.']
+    : pts >= 1 ? ['D', 'Weak: little or no gain compared with just holding.']
+    : ['F', 'Lost money and did worse than holding. Do not trust these signals here.'];
+  return res;
+}
+
+// ---------- charts ----------
+function chart(svg, lines, dates, marks = [], fmtY = v => money(v)){
+  const W = svg.clientWidth || 600, H = +svg.getAttribute('height'), L = 64, R = 8, T = 10, B = 26;
+  const all = lines.flatMap(l => l.v.filter(isFinite)); let lo = Math.min(...all), hi = Math.max(...all); const pad = (hi - lo) * .05 || 1; lo -= pad; hi += pad;
+  const n = dates.length, x = i => L + (W - L - R) * i / Math.max(n - 1, 1), y = v => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
+  let out = '';
+  for (let k = 0; k <= 4; k++){const v = lo + (hi - lo) * k / 4;
+    out += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" font-size="12" fill="var(--grey)">${esc(fmtY(v))}</text>`}
+  let lastYear = '', lastX = -99;
+  dates.forEach((d, i) => {const yr = d.slice(0, 4); if (yr !== lastYear){lastYear = yr; if (i && x(i) - lastX > 44){out += `<line x1="${x(i)}" x2="${x(i)}" y1="${T}" y2="${H - B}" stroke="var(--line)"/><text x="${x(i)}" y="${H - 6}" font-size="12" text-anchor="middle" fill="var(--grey)">${yr}</text>`; lastX = x(i)}}});
+  for (const l of lines){let p = '', on = false; l.v.forEach((v, i) => {if (isFinite(v)){p += (on ? 'L' : 'M') + x(i).toFixed(1) + ',' + y(v).toFixed(1); on = true} else on = false});
+    out += `<path d="${p}" fill="none" stroke="${l.col}" stroke-width="${l.w || 2}" stroke-linejoin="round"/>`}
+  for (const m of marks){const cx = x(m.i), cy = y(m.v), up = m.side === 'BUY';
+    out += `<path d="M${cx - 6},${up ? cy + 16 : cy - 16} L${cx + 6},${up ? cy + 16 : cy - 16} L${cx},${up ? cy + 6 : cy - 6}Z" fill="${up ? 'var(--ink)' : 'var(--red)'}"/>`}
+  svg.innerHTML = out;
+}
+
+// ---------- state ----------
+const SAMPLES = ['ACME', 'NOVA', 'ORBIT', 'VERTEX', 'PIONEER'];
+const sets = {}; SAMPLES.forEach(t => sets[t] = {rows: synth(t), sample: true});
+let cur = null, last = null;
+const cfg = () => ({cash: Math.max(100, +$('cash').value || 10000), fee: Math.max(0, +$('fee').value || 0), slip: Math.max(0, +$('slip').value || 0) / 100, bth: +$('bth').value, sth: +$('sth').value});
+
+function fillSelect(sel){
+  $('tk').innerHTML = Object.keys(sets).map(t => `<option value="${esc(t)}">${esc(t)}${sets[t].sample ? ' (sample)' : ''}</option>`).join('');
+  $('tk').value = sel;
+}
+
+function run(){
+  const tk = $('tk').value, set = sets[tk]; if (!set) return;
+  cur = tk; store.set('sa.inputs', {tk, cash: $('cash').value, fee: $('fee').value, slip: $('slip').value, bth: $('bth').value, sth: $('sth').value});
+  const rows = set.rows, a = analyze(rows), c = cfg(), i = rows.length - 1, s = a.score[i];
+  $('srcnote').textContent = set.sample ? 'Sample stocks use made-up prices so you can try the tool. Upload a CSV to analyse a real stock.' : `Prices from your file, ${rows[0].date} to ${rows[i].date}.`;
+  // verdict
+  const rec = s >= c.bth ? 'BUY' : s <= c.sth ? 'SELL' : 'HOLD';
+  $('verdict').textContent = rec; $('verdict').className = 'big ' + rec.toLowerCase();
+  $('vdate').textContent = `${tk} verdict on ${rows[i].date}`;
+  $('score').textContent = (s >= 0 ? '+' : '−') + Math.abs(s).toFixed(2);
+  $('price').textContent = money(rows[i].c);
+  const sg = a.sig[i], why = {
+    trend: `Price ${pct(a.c[i] / a.s50[i] - 1)} against its 50-day average`,
+    golden: isFinite(a.s200[i]) ? `50-day average is ${a.s50[i] > a.s200[i] ? 'above' : 'below'} the 200-day: ${a.s50[i] > a.s200[i] ? 'uptrend' : 'downtrend'}` : 'Under 200 days of data; uses the 50-day trend',
+    momentum: isFinite(a.mom[i]) ? `6-month return ${pct(a.mom[i])}` : 'Under 6 months of data',
+    macd: `MACD histogram ${a.hist[i] > 0 ? 'positive: momentum building' : 'negative: momentum fading'}`,
+    rsi: `RSI ${a.rsi[i].toFixed(0)}: ${a.rsi[i] > 70 ? 'overbought' : a.rsi[i] < 30 ? 'oversold' : 'neutral'}`,
+    volatility: isFinite(a.v20[i]) ? `Swings ${(a.v20[i] * 100).toFixed(0)}% a year, ${sg.volatility >= 0 ? 'calmer' : 'wilder'} than usual` : '',
+  };
+  $('sigs').innerHTML = Object.keys(WEIGHTS).map(k => {const v = sg[k], w = Math.abs(v) * 50;
+    return `<div class="sig"><span>${NAMES[k]} <span class="note">${WEIGHTS[k] * 100}%</span></span><div class="track"><div class="fill${v < 0 ? ' neg' : ''}" style="left:${v < 0 ? 50 - w : 50}%;width:${w}%"></div></div><span class="num">${(v >= 0 ? '+' : '−') + Math.abs(v).toFixed(2)}</span><small>${esc(why[k])}</small></div>`}).join('');
+  // backtest
+  const r = backtest(rows, a, c); last = {r, rows, a};
+  $('grade').textContent = r.grade[0]; $('gradetext').textContent = r.grade[1];
+  $('gradebox').className = 'grade' + ('DF'.includes(r.grade[0]) ? ' bad' : '');
+  $('eqtitle').textContent = `${money(c.cash)} of virtual money in ${tk}`;
+  $('stats').innerHTML = [['Analyzer ended with', money(r.s.final)], ['Buy and hold ended with', money(r.b.final)], ['Trades', r.pf.trades.length], ['Winning trades', (r.win * 100).toFixed(0) + '%'], ['Time invested', (r.exposure * 100).toFixed(0) + '%']]
+    .map(([k, v]) => `<div><span class="note">${k}</span><b>${v}</b></div>`).join('');
+  $('period').textContent = `${r.dates[0]} to ${r.dates.at(-1)}, starting with ${money(c.cash)}.`;
+  const better = (x, y, hiGood = true) => (hiGood ? x > y : x < y) ? ' class="win"' : '';
+  $('cmp').innerHTML = [
+    ['Final value', money(r.s.final), money(r.b.final), r.s.final, r.b.final],
+    ['Total return', pct(r.s.total), pct(r.b.total), r.s.total, r.b.total],
+    ['Return a year', pct(r.s.cagr), pct(r.b.cagr), r.s.cagr, r.b.cagr],
+    ['Sharpe ratio', r.s.sharpe.toFixed(2), r.b.sharpe.toFixed(2), r.s.sharpe, r.b.sharpe],
+    ['Worst fall', pct(r.s.dd), pct(r.b.dd), r.s.dd, r.b.dd],
+  ].map(([k, x, y, xv, yv]) => `<tr><td>${k}</td><td${better(xv, yv)}>${x}</td><td${better(yv, xv)}>${y}</td></tr>`).join('');
+  $('tlsum').textContent = `Trade log: ${r.pf.trades.length} trades, ${r.closed} closed`;
+  $('log').innerHTML = r.pf.trades.slice().reverse().map(t => `<tr><td>${esc(t.date)}</td><td>${t.side === 'BUY' ? 'Buy' : 'Sell'}</td><td>${t.sh}</td><td>${money(t.px)}</td><td${t.side === 'SELL' ? (t.pnl > 0 ? ' class="win"' : ' class="loss"') : ''}>${t.side === 'SELL' ? (t.pnl >= 0 ? '+' : '−') + money(Math.abs(t.pnl)) : ''}</td></tr>`).join('');
+  draw();
+  if (acct) for (const p of [acct.pos[tk]]) if (p){p.last = rows[i].c}
+  renderAcct();
+}
+function draw(){
+  if (!last) return; const {r, rows, a} = last, s = r.start;
+  chart($('eq'), [{v: r.bhe, col: 'var(--grey)'}, {v: r.eq, col: 'var(--red)', w: 2.5}], r.dates, [], v => Math.round(v).toLocaleString());
+  chart($('px'), [{v: a.c.slice(s), col: 'var(--ink)', w: 1.5}, {v: a.s50.slice(s), col: 'var(--grey)'}, {v: a.s200.slice(s), col: 'var(--red)', w: 1.5}], r.dates,
+    r.marks.map(m => ({i: m.i - s, v: rows[m.i].o, side: m.side})));
+}
+const ro = new ResizeObserver(draw); ro.observe($('eq')); ro.observe($('px'));
+
+// ---------- inputs ----------
+const saved = store.get('sa.inputs');
+fillSelect(SAMPLES[0]);
+if (saved){for (const k of ['cash', 'fee', 'slip', 'bth', 'sth']) if (saved[k] != null) $(k).value = saved[k]; if (sets[saved.tk]) $('tk').value = saved.tk}
+for (const id of ['tk', 'cash', 'fee', 'slip', 'bth', 'sth']) $(id).addEventListener('change', run);
+$('csv').addEventListener('change', async e => {
+  let first = null; const errs = [];
+  for (const f of e.target.files){
+    const tk = f.name.replace(/\.csv$/i, '').replace(/[^\w.\-^]/g, '').toUpperCase().slice(0, 12) || 'STOCK';
+    try {sets[tk] = {rows: parseCSV(await f.text()), sample: false}; first ??= tk} catch (err){errs.push(`${f.name}: ${err.message}`)}
+  }
+  if (first) fillSelect(first);
+  $('msg').textContent = errs.join(' ') || (first ? `Loaded ${first}.` : '');
+  $('msg').className = 'msg' + (errs.length ? ' err' : '');
+  e.target.value = '';
+  if (first) run();
+});
+
+// ---------- paper account ----------
+let acct = null, prev = null, dbRef = null, saving = Promise.resolve(), resetArmed = false;
+function renderAcct(){
+  const ok = !!acct;
+  for (const id of ['pbuy', 'psell', 'pauto', 'preset']) $(id).disabled = !ok && id !== 'preset';
+  $('pundo').disabled = !prev;
+  if (!ok){$('acct').innerHTML = ''; $('ppos').innerHTML = ''; $('plog').innerHTML = ''; $('preset').textContent = 'Open an account'; return}
+  $('preset').textContent = resetArmed ? 'Confirm: start over' : 'Start over';
+  const v = value(acct), real = acct.trades.filter(t => t.side === 'SELL').reduce((s, t) => s + t.pnl, 0);
+  $('acct').innerHTML = [['Total value', money(v)], ['Since start', pct(v / acct.start - 1, 2)], ['Cash', money(acct.cash)], ['Realised profit', (real >= 0 ? '+' : '−') + money(Math.abs(real))]]
+    .map(([k, x]) => `<div><span class="note">${k}</span><b>${x}</b></div>`).join('');
+  const pos = Object.entries(acct.pos);
+  $('ppos').innerHTML = pos.length ? pos.map(([t, p]) => {const mv = p.sh * p.last, u = mv - p.cost;
+    return `<tr><td>${esc(t)}</td><td>${p.sh}</td><td>${money(mv)}</td><td class="${u >= 0 ? 'win' : 'loss'}">${(u >= 0 ? '+' : '−') + money(Math.abs(u))}</td></tr>`}).join('')
+    : '<tr><td colspan="4" class="note">No stocks held. All cash.</td></tr>';
+  $('plog').innerHTML = acct.trades.slice().reverse().map(t => `<tr><td>${esc(t.date)}</td><td>${esc(t.tk)}</td><td>${t.side === 'BUY' ? 'Buy' : 'Sell'}</td><td>${+t.sh}</td><td>${money(+t.px)}</td><td>${t.side === 'SELL' ? (t.pnl >= 0 ? '+' : '−') + money(Math.abs(t.pnl)) : ''}</td></tr>`).join('');
+}
+function save(){
+  const data = JSON.parse(JSON.stringify(acct)); data.trades = data.trades.slice(-300);
+  if (dbRef) saving = saving.then(() => dbRef.set(data)).catch(() => {$('acctnote').textContent = 'Could not save to your account just now; changes are kept on this page.'});
+  else store.set('sa.paper', data);
+}
+function act(fn){
+  const before = JSON.stringify(acct); const msg = fn();
+  if (msg && msg.changed){prev = before; save()}
+  $('pmsg').textContent = msg ? msg.text : ''; resetArmed = false; renderAcct();
+}
+const tradeCtx = () => {const rows = sets[cur].rows, i = rows.length - 1; return {rows, i, date: rows[i].date, px: rows[i].c}};
+$('pbuy').addEventListener('click', () => act(() => {
+  const {date, px} = tradeCtx(), sh = Math.floor(+$('psh').value);
+  const t = sh > 0 ? buy(acct, date, cur, px, {shares: sh}) : buy(acct, date, cur, px);
+  return t ? {changed: true, text: `Bought ${t.sh} ${cur} at ${money(t.px)}.`} : {text: 'Not enough cash for that.'};
+}));
+$('psell').addEventListener('click', () => act(() => {
+  const {date, px} = tradeCtx(), t = sell(acct, date, cur, px);
+  return t ? {changed: true, text: `Sold ${t.sh} ${cur} at ${money(t.px)}, profit ${(t.pnl >= 0 ? '+' : '−') + money(Math.abs(t.pnl))}.`} : {text: `You hold no ${cur}.`};
+}));
+$('pauto').addEventListener('click', () => act(() => {
+  const {date, px, rows} = tradeCtx(), s = analyze(rows).score.at(-1), c = cfg(), held = !!acct.pos[cur];
+  const sc = (s >= 0 ? '+' : '−') + Math.abs(s).toFixed(2);
+  if (s >= c.bth && !held){const t = buy(acct, date, cur, px, {amount: acct.cash / 2}) || buy(acct, date, cur, px);
+    return t ? {changed: true, text: `Score ${sc}: the analyzer bought ${t.sh} ${cur} at ${money(t.px)}.`} : {text: `Score ${sc}: buy signal, but not enough cash.`}}
+  if (s <= c.sth && held){const t = sell(acct, date, cur, px); return {changed: true, text: `Score ${sc}: the analyzer sold ${t.sh} ${cur}, profit ${(t.pnl >= 0 ? '+' : '−') + money(Math.abs(t.pnl))}.`}}
+  return {text: `Score ${sc}: ${held ? 'keep holding' : 'no buy signal'}, so no trade.`};
+}));
+$('pundo').addEventListener('click', () => {if (!prev) return; acct = JSON.parse(prev); prev = null; save(); $('pmsg').textContent = 'Last trade undone.'; renderAcct()});
+$('preset').addEventListener('click', () => {
+  if (acct && !resetArmed){resetArmed = true; renderAcct(); return}
+  prev = acct ? JSON.stringify(acct) : null; const c = cfg(); acct = newPf(c.cash, c.fee, c.slip); resetArmed = false; save();
+  $('pmsg').textContent = `New account with ${money(c.cash)} of virtual cash.`; renderAcct();
+});
+
+run();
+renderAcct();
+
+// Load the saved account: from your Claude account if available, otherwise this browser.
+(async () => {
+  const fallback = why => {acct = store.get('sa.paper'); $('acctnote').textContent = why + (acct ? '' : ' Press Open an account to start.'); renderAcct()};
+  const timer = setTimeout(() => {if (!dbRef && !acct) fallback('Saved in this browser only.')}, 10000);
+  try {
+    const db = await window.claude?.use?.('db'), user = await window.claude?.use?.('user');
+    if (!db || !user){clearTimeout(timer); if (!acct) fallback('Saved in this browser only.'); return}
+    const id = await user.id(); const ref = db.doc(`data/users/${id}/paper`);
+    const snap = await ref.get(); clearTimeout(timer);
+    if (acct && !dbRef) return; // already fell back and may have traded
+    dbRef = ref;
+    if (snap.exists){const d = snap.data(); acct = JSON.parse(JSON.stringify(d)); $('acctnote').textContent = 'Saved to your account; only you can see it.'}
+    else $('acctnote').textContent = 'No account yet. Press Open an account to get virtual cash. It is saved privately to your account.';
+    renderAcct();
+  } catch {clearTimeout(timer); if (!acct) fallback('Could not reach saved storage; saved in this browser only.')}
+})();
+}
+</script>
+</body>
+</html>
