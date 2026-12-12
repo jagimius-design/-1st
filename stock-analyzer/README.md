@@ -75,6 +75,12 @@ workflow `.github/workflows/paper-trading.yml` runs it every hour while the mark
 commits the account to `paper/` (`paper/README.md` shows value against the S&P 500, holdings
 and trades). Scheduled workflows only run from the repository's default branch.
 
+## 5. Real trading with Interactive Brokers
+
+`python -m stockanalyzer.autotrade` trades the strategy in an IBKR account through IB Gateway on
+your computer: dry run by default, paper account first, capped capital, and it never touches
+holdings outside its own stock list. Setup and scheduling: **[IBKR.md](IBKR.md)**.
+
 ## Data sources
 
 * `--source yahoo` (default): real prices through `yfinance`; needs internet.
