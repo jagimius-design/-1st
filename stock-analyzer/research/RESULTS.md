@@ -100,3 +100,24 @@ python check_module.py balanced
 python check_module.py growth
 ```
 
+
+## Against the S&P 500 and the Nasdaq-100 (`compare.py`)
+
+The live code replayed day by day, with costs; the indexes are simply held (SPY, QQQ).
+
+| 2005–2026 | Return a year | Swings (volatility) | Return per unit of risk | Worst fall | Longest below a previous high | 1 became |
+|---|---:|---:|---:|---:|---:|---:|
+| Balanced | +11.6% | 11.9% | 0.98 | −19.2% | 1.8 years | 11.2 |
+| Growth | +17.1% | 19.3% | 0.89 | −38.7% | 3.1 years | 32.0 |
+| S&P 500 | +10.3% | 18.3% | 0.56 | −55.4% | 4.8 years | 8.6 |
+| Nasdaq-100 | +14.3% | 21.5% | 0.67 | −52.3% | 3.0 years | 18.6 |
+
+| Crash | Balanced | Growth | S&P 500 | Nasdaq-100 |
+|---|---:|---:|---:|---:|
+| 2008 financial crisis (Oct 2007–Mar 2009) | −16.1% | −36.2% | −55.0% | −50.4% |
+| 2020 Covid crash (Feb–Mar 2020) | −9.1% | −16.0% | −31.8% | −26.6% |
+| 2022 bear market (Jan–Oct 2022) | −5.5% | −1.3% | −23.8% | −33.8% |
+
+In 2017–2026 alone the Nasdaq-100 made +19.0% a year against Balanced's +12.8%. The stock half of
+both profiles comes from today's large companies, which flatters their past results; the indexes
+have no such advantage.
