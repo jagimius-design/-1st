@@ -43,12 +43,46 @@ The chosen strategy was picked with the test results in view, so it was checked 
   - Had a higher Sharpe in 34% of them.
   - Had a **smaller worst fall in 100%** of them.
 
+## Iteration 5: improvements with a real-world reason
+
+Changes chosen for a reason, not by tuning, then checked without Nvidia and on random stock subsets.
+
+| Strategy | Tuning return | Sharpe | Worst | Test return | Sharpe | Worst |
+|---|---:|---:|---:|---:|---:|---:|
+| A: previous strategy (top 5 momentum, volatility target 20%) | +14.9% | 0.82 | −38.8% | +19.0% | 0.96 | −20.8% |
+| B: A + idle cash in short Treasuries | +15.0% | 0.83 | −37.8% | +18.9% | 0.96 | −20.8% |
+| **C: A + at most 2 stocks per sector** ("Growth") | +16.2% | 0.89 | −38.8% | +21.0% | 1.06 | −21.1% |
+| D: C + blended 3/6/12-month momentum | +14.1% | 0.81 | −37.5% | +16.2% | 0.88 | −22.9% |
+| F: asset-class trend alone (6 funds, else short Treasuries) | +5.8% | 0.81 | −9.5% | +5.5% | 0.78 | −15.5% |
+| **G: 50% C + 50% asset-class trend** ("Balanced") | +11.3% | 0.97 | −19.2% | +13.4% | 1.09 | −15.4% |
+| H: 60% SPY + 40% C | +11.1% | 0.69 | −48.1% | +17.0% | 1.02 | −25.2% |
+
+- **Interest on idle cash (B)** added almost nothing: rates were near zero for much of the period and
+  daily switching cost about as much as it earned. In a broker account, cash earns interest anyway.
+- **Sector limit (C)** helped in both periods, and still did without Nvidia (+16.3% against +14.9%
+  for A in the test period). Across 150 random stock subsets it beat SPY's return in 70% (A: 58%)
+  with a typical test return of +15.9% a year.
+- **Balanced (G)** had the best return for the risk in both periods, and its worst fall was half
+  the index's. On random subsets it had a smaller worst fall than SPY 100% of the time and a better
+  Sharpe 77% of the time, but a **lower return in 99%** of them for 2017–2026, a strong decade for US
+  stocks (typical +11.0% a year against +13.9%). In 2005–2016, a decade with a crash, it clearly beat SPY.
+- Using 4, 5 or 6 funds in the trend part gave similar results (`iter6.py`): it does not hinge on one fund.
+
 ## Conclusion
 
-The robust result is **roughly market-level returns with about a third smaller crashes**
-(worst fall about −21% against −32%), not reliable extra profit. That is what is run live.
-Caveats: the stock list is today's large companies (survivorship bias flatters the past), and the
-future may differ from 2005–2026.
+Two profiles are offered, both run by `stockanalyzer/strategy.py`:
+
+| Profile | Expect (from the tests) | Worst fall seen |
+|---|---|---|
+| **Balanced** (default) | about the index's return over a full cycle: behind it in booms, ahead in busts | about −15% to −20% |
+| Growth | a bit above the index, mostly from momentum | about −21% to −39% |
+
+Replaying the live code day by day over 2017–2026 (`check_module.py`): Balanced +12.8% a year,
+Sharpe 1.05, worst fall −13.5%; Growth +19.7% a year, Sharpe 1.00, worst fall −21.1%.
+
+Caveats: the stock list is today's large companies (survivorship bias flatters the past), the test
+period has now been looked at several times (so it is less independent than at the start), and the
+future may differ from 2005–2026. These are tests, not promises.
 
 ## Reproduce
 
@@ -59,8 +93,10 @@ python iter1.py
 python iter2.py
 python iter3.py
 python iter4.py
-python check_module.py
+python iter5.py
+python iter5_check.py
+python iter6.py
+python check_module.py balanced
+python check_module.py growth
 ```
 
-`check_module.py` replays the live code (`stockanalyzer/strategy.py`) over the test period:
-+18.0% a year, Sharpe 0.92, worst fall −23.2%, close to the research version.

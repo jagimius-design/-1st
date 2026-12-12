@@ -21,6 +21,7 @@ class Order:
     symbol: str
     side: str  # "BUY" or "SELL"
     qty: int
+    exchange: str = "SMART"  # "SMART" for US stocks; e.g. "LSEETF" for London-listed funds
 
 
 class IBKRBroker:
@@ -32,6 +33,7 @@ class IBKRBroker:
         if not accts:
             raise RuntimeError("Connected, but IBKR reported no accounts.")
         self.account = account or accts[0]
+        self._contracts = {}
         self.ib.sleep(2)  # let account values and portfolio arrive
 
     @property
@@ -56,16 +58,29 @@ class IBKRBroker:
     def open_order_symbols(self) -> set[str]:
         return {t.contract.symbol for t in self.ib.reqAllOpenOrders() if not t.isDone()}
 
+    def _contract(self, o: Order):
+        from ib_async import Stock
+        key = (o.symbol, o.exchange)
+        if key not in self._contracts:
+            found = self.ib.qualifyContracts(Stock(o.symbol, o.exchange, "USD"))
+            if not found or found[0] is None:
+                raise RuntimeError(f"IBKR does not recognise {o.symbol} on {o.exchange} in USD. Nothing was sent.")
+            self._contracts[key] = found[0]
+        return self._contracts[key]
+
+    def check_contracts(self, orders: list[Order]) -> None:
+        """Fail before any order is sent if a symbol is unknown to IBKR."""
+        for o in orders:
+            self._contract(o)
+
     def submit(self, orders: list[Order], max_wait: float = 120) -> list[str]:
         """Place market DAY orders and wait for them to finish. Returns a line per order."""
-        from ib_async import MarketOrder, Stock
+        from ib_async import MarketOrder
+        self.check_contracts(orders)
         trades = []
         for o in orders:
-            contract = self.ib.qualifyContracts(Stock(o.symbol, "SMART", "USD"))[0]
-            if contract is None:
-                raise RuntimeError(f"IBKR does not recognise {o.symbol}")
             order = MarketOrder(o.side, o.qty, tif="DAY", account=self.account)
-            trades.append(self.ib.placeOrder(contract, order))
+            trades.append(self.ib.placeOrder(self._contract(o), order))
         waited = 0.0
         while waited < max_wait and not all(t.isDone() for t in trades):
             self.ib.sleep(1)
@@ -95,6 +110,7 @@ class FakeBroker:
     def usd_cash(self): return self.cash
     def holdings(self): return {s: Holding(q, q * self.prices[s]) for s, q in self.qty.items() if q}
     def open_order_symbols(self): return set(self.pending)
+    def check_contracts(self, orders): pass
 
     def submit(self, orders, max_wait=0):
         for o in orders:

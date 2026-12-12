@@ -65,9 +65,10 @@ honest test.
 
 `research/RESULTS.md` records the iterations: the original analyzer, trend filters, momentum,
 market timing and volatility targeting, each tuned on 2005–2016 and judged on 2017–2026.
-The survivor is **momentum with volatility targeting** (`stockanalyzer/strategy.py`): each month
-hold the 5 stocks with the strongest 12-month momentum, and invest less when markets get wild.
-Honest result: about the market's return with roughly a third smaller crashes; not reliably more profit.
+The result (`stockanalyzer/strategy.py`) has two profiles. **Balanced** (default): half in 5 momentum
+stocks (at most 2 per sector, invested less when markets get wild), half in an asset-class trend mix
+of stock, bond and gold funds. In testing about 11–13% a year with a worst fall of about −15% to −20%,
+roughly half the index's. **Growth**: the momentum stocks alone, more return and bigger falls.
 
 `python -m stockanalyzer.live --dir paper` runs one live step: it checks the New York clock and
 holidays, downloads today's prices, and makes virtual trades if needed. The GitHub Actions

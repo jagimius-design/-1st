@@ -3,10 +3,9 @@
 Each run:
   1. checks the New York clock and that the market traded today (holidays are skipped);
   2. downloads recent prices (the last row is today's live price);
-  3. on the first run of a new month picks new stocks; on the first run of each day re-checks
-     how much to invest given volatility;
-  4. trades (virtually) only when holdings differ from the target by more than a small band,
-     so it does not churn;
+  3. on the first run of each day works out the target weights (strategy.target_weights,
+     Balanced profile) and trades (virtually) only where holdings are well off target;
+  4. later runs that day only update the value;
   5. saves the account, the trade log, a value history and a readable report.
 
 Usage:  python -m stockanalyzer.live --dir paper [--cash 10000] [--force]
@@ -48,65 +47,45 @@ def download(tickers: list[str], tries: int = 3) -> pd.DataFrame:
 def load_state(path: Path, cash: float) -> dict:
     if path.exists():
         return json.loads(path.read_text())
-    return {"account": None, "start_cash": cash, "spy_start": None, "picks": [], "pick_month": None,
-            "last_check": None, "started": None}
+    return {"account": None, "start_cash": cash, "spy_start": None, "picks": [], "last_check": None, "started": None}
 
 
-def run(folder: Path, cash: float = 10_000, force: bool = False) -> str:
+def run(folder: Path, cash: float = 10_000, force: bool = False, profile: str = "balanced") -> str:
+    from .autotrade import plan_orders
+    from .broker import Holding
+
     folder.mkdir(parents=True, exist_ok=True)
     now = datetime.now(NY)
     if not force and not market_open_now(now):
         return f"{now:%Y-%m-%d %H:%M} New York: market closed, nothing to do."
 
-    closes = download(S.UNIVERSE + [S.BENCHMARK])
-    last_day = closes.index[-1].date()
-    if not force and last_day != now.date():
+    closes = download(S.SIGNAL_SYMBOLS)
+    if not force and closes.index[-1].date() != now.date():
         return f"No prices for today ({now:%Y-%m-%d}); market holiday. Nothing to do."
 
     state_path = folder / "state.json"
     st = load_state(state_path, cash)
     pf = Portfolio(cash=st["start_cash"]) if st["account"] is None else Portfolio.load_dict(st["account"])
-    prices = closes.iloc[-1].dropna().to_dict()
+    prices = closes.ffill().iloc[-1].dropna().to_dict()
     today = pd.Timestamp(now.date())
-    if st["started"] is None:
-        st["started"], st["spy_start"] = str(now.date()), prices[S.BENCHMARK]
-
-    log = []
-    n_before = len(pf.trades)
-    month = str(today.to_period("M"))
     day = str(now.date())
-    if st["pick_month"] != month:
-        hist = S.completed_months(closes[S.UNIVERSE], today)
-        st["picks"], st["pick_month"] = S.pick_stocks(hist), month
-        log.append(f"New month: picked {', '.join(st['picks'])}")
+    if st["started"] is None:
+        st["started"], st["spy_start"] = day, prices[S.BENCHMARK]
 
-    if st["last_check"] != day or log:
+    log, n_before = [], len(pf.trades)
+    if st["last_check"] != day:  # decide once a day; later runs only update the value
         st["last_check"] = day
-        expo = S.exposure(closes[S.UNIVERSE].iloc[:-1], st["picks"])  # completed days only
+        targets, info = S.target_weights(closes, today, profile)
+        if info["picks"] != st.get("picks"):
+            log.append(f"Stocks: {', '.join(info['picks'])}")
+        st["picks"] = info["picks"]
+        holdings = {t: Holding(q, q * prices[t]) for t, q in pf.positions.items()}
         total = pf.value({t: prices[t] for t in pf.positions})
-        target_each = total * expo / max(len(st["picks"]), 1)
-        log.append(f"Exposure target {expo:.0%} of {total:,.2f}")
+        sells, buys, _ = plan_orders(targets, holdings, prices, pf.cash, total, set(S.SIGNAL_SYMBOLS))
         stamp = f"{day} {now:%H:%M}"
-        # Sell what is no longer picked, then trim/top up toward target.
-        for t in list(pf.positions):
-            if t not in st["picks"]:
-                tr = pf.sell(stamp, t, prices[t]); log.append(_fmt(tr))
-        for t in st["picks"]:
-            if t not in prices:
-                continue
-            have = pf.positions.get(t, 0) * prices[t]
-            if have > target_each * (1 + BAND):
-                sh = int((have - target_each) // prices[t])
-                if sh > 0:
-                    log.append(_fmt(pf.sell(stamp, t, prices[t], shares=sh)))
-        for t in st["picks"]:
-            if t not in prices:
-                continue
-            have = pf.positions.get(t, 0) * prices[t]
-            if have < target_each * (1 - BAND):
-                tr = pf.buy(stamp, t, prices[t], amount=target_each - have)
-                if tr:
-                    log.append(_fmt(tr))
+        for o in sells + buys:
+            tr = (pf.sell if o.side == "SELL" else pf.buy)(stamp, o.symbol, prices[o.symbol], shares=o.qty)
+            log.append(_fmt(tr))
 
     held_prices = {t: prices[t] for t in pf.positions}
     value = pf.value(held_prices)
@@ -151,9 +130,9 @@ def _write_report(path: Path, st, pf: Portfolio, prices, value, spy_ret, now) ->
         f"|---|---:|---:|",
         f"| Return since start | {ret:+.2%} | {spy_ret:+.2%} |",
         "",
-        f"**Value:** {value:,.2f}  ·  **Cash:** {pf.cash:,.2f}  ·  **Picks this month:** {', '.join(st['picks'])}",
+        f"**Value:** {value:,.2f}  ·  **Cash:** {pf.cash:,.2f}  ·  **Stocks this month:** {', '.join(st['picks'])}",
         "",
-        "| Stock | Shares | Value | Unrealised |",
+        "| Holding | Shares | Value | Unrealised |",
         "|---|---:|---:|---:|",
     ]
     for t, sh in sorted(pf.positions.items()):
@@ -163,7 +142,7 @@ def _write_report(path: Path, st, pf: Portfolio, prices, value, spy_ret, now) ->
     for tr in pf.trades[-15:][::-1]:
         lines.append(f"| {tr.date} | {tr.side} | {tr.shares:.0f} | {tr.ticker} | {tr.price:,.2f} | {tr.pnl:+,.2f} |" if tr.side == "SELL"
                      else f"| {tr.date} | {tr.side} | {tr.shares:.0f} | {tr.ticker} | {tr.price:,.2f} | |")
-    lines += ["", "Strategy: momentum with volatility targeting (see research/RESULTS.md). Educational, not financial advice."]
+    lines += ["", "Strategy: Balanced profile, momentum stocks plus asset-class trend (see research/RESULTS.md). Educational, not financial advice."]
     path.write_text("\n".join(lines) + "\n")
 
 

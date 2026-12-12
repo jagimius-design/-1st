@@ -1,15 +1,15 @@
+"""Replay stockanalyzer.strategy.target_weights day by day and score it like the research."""
+import sys
 from lab import *
 from stockanalyzer import strategy as S
-uni = [t for t in S.UNIVERSE if t in C.columns]
+profile = sys.argv[1] if len(sys.argv) > 1 else "balanced"
+cols = [c for c in S.SIGNAL_SYMBOLS if c in C.columns]
 W = pd.DataFrame(0.0, index=C.index, columns=C.columns)
-picks, month = [], None
-for i, d in enumerate(C.index):
-    if d < pd.Timestamp("2016-10-01"): continue
-    m = d.to_period("M")
-    if m != month:  # first day of a new month: pick from completed months (data up to yesterday)
-        month = m; picks = S.pick_stocks(S.completed_months(C[uni].iloc[:i], d))
-    # decision at close d (data <= d), executed next open — matches lab.run
-    e = S.exposure(C[uni].iloc[:i + 1], picks)
-    W.loc[d, picks] = e / len(picks)
+cache = {}
+for d in C.index[C.index >= "2016-10-01"]:
+    # Decide after day d's close for the next session: everything up to and including d is known.
+    w, _ = S.target_weights(C[cols].loc[:d], d + pd.Timedelta(days=1), profile)
+    for s, x in w.items(): W.at[d, s] = x
 r = run(W)
-a = stats(r, *TEST); print(f"module replay TEST: CAGR {a[0]:+.1%} Sharpe {a[1]:.2f} MaxDD {a[2]:.1%}")
+for name, P in (("TEST", TEST),):
+    a = stats(r, *P); print(f"module replay {profile} {name}: CAGR {a[0]:+.1%} Sharpe {a[1]:.2f} MaxDD {a[2]:.1%}")
