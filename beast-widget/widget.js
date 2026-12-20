@@ -1,5 +1,5 @@
 // Beast Mode: the next session of the 4-day plan, this program week's 4 sessions as plates, the 9-week cycle,
-// and today's checklist: weigh-in, creatine, protein. It keeps its own count: tap Done after a session, Undo takes the last one back.
+// and today's checklist: weigh-in, creatine, protein (from 20:00, anything not ticked turns orange). It keeps its own count: tap Done after a session, Undo takes the last one back.
 const SESSIONS = [
   { name: "Lower A", lift: "Squat", c: ["#C2453E", "#F0716B"] },
   { name: "Upper A", lift: "Bench", c: ["#2F6FD0", "#5E9DF5"] },
@@ -9,8 +9,10 @@ const SESSIONS = [
 const HABITS = [{ k: "w", name: "Weigh-in", icon: "scale" }, { k: "c", name: "Creatine", icon: "beaker" }, { k: "p", name: "Protein", icon: "concierge" }];
 const WEEKS = 9;
 const M = Modifier, P = ColorProvider, { Normal, SemiBold } = FontWeight, middle = Alignment.CenterVertically, gap = Arrangement.spacedBy;
-const K = { ground: P("#F1F3F5", "#0E1216"), ink: P("#111418", "#ECEFF3"), soft: P("#4B5560", "#A9B1BC"), line: P("#9AA3AD", "#4A535E"), accent: P("#0F7A47", "#39D98A"), onAccent: P("#FFFFFF", "#06200F"), track: P("#D9DEE3", "#232A31"), box: P("#E3E7EB", "#181D23") };
+const K = { ground: P("#F1F3F5", "#0E1216"), ink: P("#111418", "#ECEFF3"), soft: P("#4B5560", "#A9B1BC"), line: P("#9AA3AD", "#4A535E"), accent: P("#0F7A47", "#39D98A"), onAccent: P("#FFFFFF", "#06200F"), track: P("#D9DEE3", "#232A31"), box: P("#E3E7EB", "#181D23"), warn: P("#A84E00", "#FF9F43") };
 const tone = s => P(s.c[0], s.c[1]);
+const hourIn = (ms, tz) => +new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", hourCycle: "h23" }).format(new Date(ms));
+const EVENING = 20;
 const key = (ms, tz) => new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date(ms));
 
 // SYSTEM, from parts.js, as it is
@@ -26,7 +28,11 @@ widget = {
   // the plan as it stands in the app: week 7, 2 of 4 sessions done, Lower B next
   initialState: { pw: 7, idx: 2, cycle: 1, log: {}, last: null, hab: { day: "" }, hlog: {} },
   refreshMinutes: 720,
-  timeline(ctx) { return midnights(ctx.now); },   // the 4-week dots move on and the checklist empties at midnight
+  // the 4-week dots move on and the checklist empties at midnight; at 20:00 what is still open turns orange
+  timeline(ctx) {
+    const d = new Date(ctx.now), eve = new Date(d.getFullYear(), d.getMonth(), d.getDate(), EVENING).getTime() + 1000;
+    return [...(eve > ctx.now ? [{ at: eve, state: {} }] : []), ...midnights(ctx.now)];
+  },
   leftOut: { small: ["habit"] },
   actions: {
     done(ctx) {
@@ -55,6 +61,7 @@ widget = {
     const W = ctx.width, H = ctx.height, E = edge(ctx), f = ctx.size, s = ctx.state, next = SESSIONS[s.idx];
     const today = s.hab && s.hab.day === key(ctx.now, ctx.timeZone) ? s.hab : {};
     const weekWords = "Week " + s.pw + " of " + WEEKS;
+    const late = hourIn(ctx.now, ctx.timeZone) >= EVENING, ring = h => (late && !today[h.k] ? K.warn : K.line), open = h => today[h.k] ? "Done" : late ? "Not done yet" : "Not done";
     // the head: which program week, then the next session in large type, its main lift under it
     const head = (withLift, m = M, room = W - 2 * E) => Column(m, { verticalArrangement: gap(4) },
       say(weekWords, 15, Normal, K.soft),
@@ -75,12 +82,12 @@ widget = {
       Row(M.fillMaxWidth(), say("Week 1", 13, Normal, K.soft, M.weight(1)), say(s.cycle > 1 ? "Cycle " + s.cycle : "Deload 9", 13, Normal, K.soft)));
     // today's checklist, 3 ways: rows (tick + word), cells (tick over word) and discs (icon, a check when done)
     const hRow = h => Row(M.fillMaxWidth().heightIn({ min: 32 }).toggleable(!!today[h.k], action("habit", { k: h.k }), { role: Role.Checkbox }), { verticalAlignment: middle, horizontalArrangement: gap(10) },
-      tick(!!today[h.k], K.line, K.accent, K.onAccent, today[h.k] ? "Done" : "Not done"), say(h.name, 15, today[h.k] ? SemiBold : Normal, K.ink, M.weight(1)));
+      tick(!!today[h.k], ring(h), K.accent, K.onAccent, open(h)), say(h.name, 15, today[h.k] ? SemiBold : Normal, late && !today[h.k] ? K.warn : K.ink, M.weight(1)));
     const hRows = (g = 4) => Column(M.fillMaxWidth(), { verticalArrangement: gap(g) }, HABITS.map(hRow));
     const hCells = () => Row(M.fillMaxWidth(), { horizontalArrangement: gap(8) }, HABITS.map(h => Column(M.weight(1).clip(RoundedCornerShape(12)).toggleable(!!today[h.k], action("habit", { k: h.k }), { role: Role.Checkbox }).background(K.track).padding({ vertical: 8 }), { horizontalAlignment: Alignment.CenterHorizontally, verticalArrangement: gap(4) },
-      tick(!!today[h.k], K.line, K.accent, K.onAccent, today[h.k] ? "Done" : "Not done"), say(h.name, 13, today[h.k] ? SemiBold : Normal, K.ink))));
-    const hDiscs = () => Row(M.fillMaxWidth(), { horizontalArrangement: Arrangement.SpaceBetween }, HABITS.map(h => Box(M.size(32).clip(CircleShape).toggleable(!!today[h.k], action("habit", { k: h.k }), { role: Role.Checkbox }).background(today[h.k] ? K.accent : K.track), { contentAlignment: Alignment.Center },
-      Icon(today[h.k] ? "check" : h.icon, M.size(20), { tint: today[h.k] ? K.onAccent : K.ink, bold: !!today[h.k], contentDescription: h.name + (today[h.k] ? ", done" : ", not done") }))));
+      tick(!!today[h.k], ring(h), K.accent, K.onAccent, open(h)), say(h.name, 13, today[h.k] ? SemiBold : Normal, late && !today[h.k] ? K.warn : K.ink))));
+    const hDiscs = () => Row(M.fillMaxWidth(), { horizontalArrangement: Arrangement.SpaceBetween }, HABITS.map(h => Box((m => (late && !today[h.k] ? m.border(2, K.warn, CircleShape) : m))(M.size(32).clip(CircleShape).toggleable(!!today[h.k], action("habit", { k: h.k }), { role: Role.Checkbox }).background(today[h.k] ? K.accent : K.track)), { contentAlignment: Alignment.Center },
+      Icon(today[h.k] ? "check" : h.icon, M.size(20), { tint: today[h.k] ? K.onAccent : late ? K.warn : K.ink, bold: !!today[h.k], contentDescription: h.name + (today[h.k] ? ", done" : ", not done") }))));
     const doneBtn = (m, h = 40, icon = W >= 180) => pill("Done", action("done"), K.accent, K.onAccent, m, h, icon ? "check" : null);
     const undoBtn = (h = 40) => OutlinedButton(M.size(W < 150 ? 32 : h), { onClick: action("undo"), enabled: !!s.last, shape: CircleShape, border: BorderStroke(1, K.line), colors: ButtonDefaults.outlinedButtonColors({ contentColor: K.ink }), contentPadding: PaddingValues(0) }, Icon("arrowBendUpLeft", M.size(20), { bold: true, contentDescription: "Undo" }));
     const keys = (h = 40) => Row(M.fillMaxWidth().padding({ horizontal: W < 150 ? 12 : 16, bottom: W < 150 || H < 180 ? 12 : 16 }), { horizontalArrangement: gap(W < 150 ? 6 : 8), verticalAlignment: middle }, doneBtn(M.weight(1), h), undoBtn(h));
